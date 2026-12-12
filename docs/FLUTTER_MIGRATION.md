@@ -44,6 +44,8 @@ Salvo em `profile.petDna`; a espécie vem de `profile.petSpecies`.
 }
 ```
 
+**Mascotes ilustrados (2026-12-11):** `CAT`, `BEAR`, `FOX`, `RABBIT` e `DOG` aparecem com as ilustrações aprovadas (cabeça e corpo em `health_flutter/assets/mascots/`, com três roupas: dia a dia, a padrão, exercícios e pijama; a troca ainda é só prévia na tela do Pet), sem cores, loja nem mudança de corpo; `petDna` é salvo, mas não muda o visual deles. São as cinco opções do primeiro acesso. O texto abaixo vale para as demais espécies (contas antigas).
+
 Espécies desenhadas: `CAT`, `DOG`, `OTTER`, `FISH`, `GIRAFFE` e `RABBIT`. Todas no estilo "pelúcia macia": camadas de cor sem contorno, volume por uma meia-lua mais escura embaixo à direita e um brilho no alto à esquerda, olhos com duas luzes, bochechas em duas camadas e sombra suave no chão. O coelho veste só o que o jogador comprar (roupa é da loja). `HAMSTER` o servidor aceita, o app ainda não desenha. Acessórios abrem por nível ou sequência. O app lê o DNA com tolerância (campo ausente ou desconhecido vira o padrão).
 
 Itens da loja ficam fora do DNA, em `profile.petLoadout` (`{ "HAIR": "hair_bun", ... }`); o catálogo e os preços moram em `src/modules/shop/shop.catalog.ts`, e o app desenha cada item pelo `id` (id desconhecido não desenha nada).
