@@ -19,6 +19,8 @@ const SPECIES_HINTS: Record<string, string> = {
   GIRAFFE: 'a tall giraffe with horns (spots suit it best)',
   RABBIT: 'a rabbit',
   HAMSTER: 'a hamster',
+  BEAR: 'a bear with round ears',
+  FOX: 'a fox with pointy ears',
 };
 
 const SYSTEM_PROMPT = `You design the look of a cute cartoon companion pet for a wellness app.

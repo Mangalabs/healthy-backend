@@ -4,9 +4,9 @@ import { PrismaService } from '../../database/prisma.service';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { localDateKey } from '../../common/utils/date.util';
 import {
-  DAILY_GOAL_BONUS_ACTION,
   DAILY_XP_CAP,
   DailyGoalService,
+  NON_HABIT_ACTIONS,
 } from './daily-goal.service';
 import { GoalsService } from './goals.service';
 
@@ -97,7 +97,7 @@ export class GamificationService {
 
     const used = await this.prisma.xpEvent.aggregate({
       _sum: { xp: true },
-      where: { profileId, dayKey, action: { not: DAILY_GOAL_BONUS_ACTION } },
+      where: { profileId, dayKey, action: { notIn: NON_HABIT_ACTIONS } },
     });
     const room = DAILY_XP_CAP - (used._sum.xp ?? 0);
     if (room <= 0) return;

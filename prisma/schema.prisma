@@ -60,6 +60,28 @@ enum TrackedModule {
   EXERCISE
   WEIGHT
   MEALS
+  FASTING
+}
+
+/// Planos de jejum: horas em jejum : horas de alimentação.
+enum FastingPlan {
+  F12_12
+  F14_10
+  F15_9
+  F16_8
+  F17_7
+  F18_6
+  F19_5
+  F20_4
+  F21_3
+  F22_2
+  OMAD
+  /// Horas escolhidas pela pessoa (profiles.fasting_custom_hours).
+  CUSTOM
+  /// Prolongado: não rende pontos.
+  F72
+  /// Sem meta fixa; conta a partir de 12 horas.
+  FREE
 }
 
 model Profile {
@@ -80,6 +102,12 @@ model Profile {
   /// Quando a pessoa passou pelo "Sobre você"; nulo = conta antiga ou pulou.
   setupCompletedAt   DateTime? @map("setup_completed_at") @db.Timestamptz
   coins              Int       @default(0)
+  fastingPlan        FastingPlan @default(F16_8) @map("fasting_plan")
+  /// Horário (HH:MM, local) em que a pessoa costuma começar o jejum.
+  fastingStartTime   String    @default("20:00") @map("fasting_start_time") @db.VarChar(5)
+  fastingCustomHours Int       @default(16) @map("fasting_custom_hours")
+  /// Plano por dia da semana: { "1": "F16_8" (segunda), ... "7" (domingo) }.
+  fastingWeekPlan    Json      @default("{}") @map("fasting_week_plan")
   petName            String    @default("Nix") @map("pet_name") @db.VarChar(100)
   petStatus          String    @default("HAPPY") @map("pet_status") @db.VarChar(50)
   petSpecies         String    @default("CAT") @map("pet_species") @db.VarChar(30)
@@ -101,6 +129,8 @@ model Profile {
   weightLogs     WeightLog[]
   exerciseLogs   ExerciseLog[]
   mealLogs       MealLog[]
+  fastingLogs    FastingLog[]
+  journalNotes   JournalNote[]
   xpEvents       XpEvent[]
   coinEvents     CoinEvent[]
   petItems       PetItem[]
@@ -132,7 +162,16 @@ model Medication {
   name       String    @db.VarChar(255)
   dosage     String    @db.VarChar(100)
   stockCount Int       @default(0) @map("stock_count")
+  /// Primeiro horário do dia; os demais estão em `times`.
   timeOfDay  String    @map("time_of_day") @db.VarChar(5)
+  /// Horários do dia (`HH:MM`), em ordem.
+  times      String[]  @default([])
+  /// Para WEEKLY: 1 = segunda ... 7 = domingo.
+  weekdays   Int[]     @default([])
+  /// Para MONTHLY: dia do mês.
+  monthDay   Int?      @map("month_day")
+  /// Desde quando vale a agenda atual: os lembretes não cobram o que veio antes.
+  scheduledSince DateTime @default(now()) @map("scheduled_since") @db.Timestamptz
   color      String    @default("#E24A5C") @db.VarChar(7)
   icon       String    @default("pill") @db.VarChar(50)
   frequency  String    @default("DAILY") @db.VarChar(50)
@@ -159,11 +198,14 @@ model MedicationLog {
   profileId    String           @map("profile_id") @db.Uuid
   status       MedicationStatus
   loggedAt     DateTime         @map("logged_at") @db.Timestamptz
+  /// A dose a que o registro responde, na hora local: `2026-12-14T08:00`.
+  scheduledFor String?          @map("scheduled_for") @db.VarChar(16)
   createdAt    DateTime         @default(now()) @map("created_at")
 
   medication Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
   profile    Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
 
+  @@unique([medicationId, scheduledFor])
   @@index([profileId, loggedAt])
   @@map("medication_logs")
 }
@@ -313,4 +355,37 @@ model Goal {
 
   @@index([profileId, status])
   @@map("goals")
+}
+
+/// Um jejum, em andamento (sem fim) ou encerrado.
+model FastingLog {
+  id          String      @id @default(uuid()) @db.Uuid
+  profileId   String      @map("profile_id") @db.Uuid
+  plan        FastingPlan
+  /// Meta em horas no momento em que foi registrado.
+  targetHours Int         @map("target_hours")
+  startedAt   DateTime    @map("started_at") @db.Timestamptz
+  endedAt     DateTime?   @map("ended_at") @db.Timestamptz
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, startedAt])
+  @@map("fasting_logs")
+}
+
+/// Anotação do diário: como a pessoa se sentiu num dia.
+model JournalNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  profileId String   @map("profile_id") @db.Uuid
+  dayKey    String   @map("day_key") @db.VarChar(10)
+  text      String   @db.VarChar(500)
+  mood      String?  @db.VarChar(10)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, dayKey])
+  @@map("journal_notes")
 }

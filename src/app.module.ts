@@ -9,6 +9,7 @@ import { HydrationModule } from './modules/hydration/hydration.module';
 import { WeightModule } from './modules/weight/weight.module';
 import { ExerciseModule } from './modules/exercise/exercise.module';
 import { MealsModule } from './modules/meals/meals.module';
+import { FastingModule } from './modules/fasting/fasting.module';
 import { PetsModule } from './modules/pets/pets.module';
 import { ShopModule } from './modules/shop/shop.module';
 import { GamificationModule } from './modules/gamification/gamification.module';
@@ -30,6 +31,7 @@ import { CommonModule } from './common/common.module';
     WeightModule,
     ExerciseModule,
     MealsModule,
+    FastingModule,
     PetsModule,
     ShopModule,
     GamificationModule,

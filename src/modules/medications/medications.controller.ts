@@ -45,6 +45,19 @@ export class MedicationsController {
     return await this.medicationsService.findAllActive(user.profileId);
   }
 
+  @Patch(':id')
+  async update(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') medicationId: string,
+    @Body() dto: CreateMedicationDto,
+  ): Promise<Medication> {
+    return await this.medicationsService.update(
+      user.profileId,
+      medicationId,
+      dto,
+    );
+  }
+
   @Patch(':id/deactivate')
   async deactivate(
     @CurrentUser() user: AuthenticatedUser,

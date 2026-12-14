@@ -16,6 +16,6 @@ import { CoinsController, GoalsController } from './goals.controller';
     DailyGoalService,
     GoalsService,
   ],
-  exports: [StreakService, CoinsService],
+  exports: [StreakService, CoinsService, DailyGoalService],
 })
 export class GamificationModule {}

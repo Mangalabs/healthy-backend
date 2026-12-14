@@ -8,6 +8,14 @@ import {
   startOfLocalDay,
 } from '../../common/utils/date.util';
 import { activeModules } from '../profile/profile.serializer';
+import {
+  FAST_PENALTY_ACTION,
+  FAST_REWARD_ACTION,
+  fastingBlock,
+  mealsTargetFor,
+  planFor,
+} from '../fasting/fasting.rules';
+import { dosesOn } from '../medications/medication-schedule';
 import { COIN_REWARDS, CoinsService } from './coins.service';
 import { StreakService } from './streak.service';
 
@@ -25,8 +33,11 @@ export const DAILY_XP_CAP = 150;
 /** Bônus de XP por fechar a meta do dia (fora do teto). */
 export const DAILY_GOAL_BONUS_XP = 20;
 export const DAILY_GOAL_BONUS_ACTION = 'daily_goal_complete';
+/** Eventos de XP que não são um hábito feito: o bônus e as penalidades. */
+export const NON_HABIT_ACTIONS = [DAILY_GOAL_BONUS_ACTION, FAST_PENALTY_ACTION];
 
-/** Refeições a marcar por dia para fechar a tarefa (café, almoço, jantar...). */
+/** Refeições a marcar por dia para fechar a tarefa (café, almoço, jantar...).
+ * Com jejum ativo, o número acompanha a janela de alimentação. */
 const MEALS_PER_DAY = 3;
 
 const TASK_COINS: Record<DailyTaskKey, number> = {
@@ -74,7 +85,11 @@ export class DailyGoalService {
       await Promise.all([
         this.prisma.xpEvent.aggregate({
           _sum: { xp: true },
-          where: { profileId, dayKey: range.key },
+          where: {
+            profileId,
+            dayKey: range.key,
+            action: { not: FAST_PENALTY_ACTION },
+          },
         }),
         this.prisma.coinEvent.aggregate({
           _sum: { amount: true },
@@ -97,14 +112,19 @@ export class DailyGoalService {
           where: {
             profileId,
             dayKey: range.key,
-            action: { not: DAILY_GOAL_BONUS_ACTION },
+            action: { notIn: NON_HABIT_ACTIONS },
           },
         }),
       ]);
+    const fasted = await this.prisma.xpEvent.count({
+      where: { profileId, dayKey: range.key, action: FAST_REWARD_ACTION },
+    });
 
     // Sem tarefas (nenhum módulo com meta), qualquer hábito do dia vale.
+    // Um jejum cumprido também garante o dia.
     const minimumMet =
-      tasks.length > 0 ? tasks.some((t) => t.done) : anyHabit > 0;
+      fasted > 0 ||
+      (tasks.length > 0 ? tasks.some((t) => t.done) : anyHabit > 0);
     const restDay = restToday > 0;
 
     return {
@@ -127,7 +147,7 @@ export class DailyGoalService {
     profileId: string,
     modules: string[],
     hydrationGoal: number,
-    range: { start: Date; end: Date },
+    range: { key: string; start: Date; end: Date },
   ): Promise<DailyTask[]> {
     const today = { gte: range.start, lt: range.end };
     const tasks: DailyTask[] = [];
@@ -147,30 +167,40 @@ export class DailyGoalService {
     }
 
     if (modules.includes('MEDICATION')) {
-      const target = await this.prisma.medication.count({
-        where: {
-          profileId,
-          isActive: true,
-          deletedAt: null,
-          frequency: 'DAILY',
-        },
+      // Cada horário é uma dose: a tarefa fecha com todas as de hoje.
+      const medications = await this.prisma.medication.findMany({
+        where: { profileId, isActive: true, deletedAt: null },
       });
+      const due = medications
+        .map((med) => ({ id: med.id, doses: dosesOn(med, range.key) }))
+        .filter((med) => med.doses > 0);
+      const target = due.reduce((sum, med) => sum + med.doses, 0);
       if (target > 0) {
         const taken = await this.prisma.medicationLog.findMany({
           where: {
             profileId,
             status: 'TAKEN',
-            loggedAt: today,
-            medication: { frequency: 'DAILY', isActive: true, deletedAt: null },
+            OR: [
+              { scheduledFor: { startsWith: range.key } },
+              { scheduledFor: null, loggedAt: today },
+            ],
           },
           select: { medicationId: true },
-          distinct: ['medicationId'],
         });
+        const current = due.reduce(
+          (sum, med) =>
+            sum +
+            Math.min(
+              med.doses,
+              taken.filter((log) => log.medicationId === med.id).length,
+            ),
+          0,
+        );
         tasks.push({
           key: 'medication',
-          current: taken.length,
+          current,
           target,
-          done: taken.length >= target,
+          done: current >= target,
         });
       }
     }
@@ -194,15 +224,50 @@ export class DailyGoalService {
         select: { mealType: true },
         distinct: ['mealType'],
       });
+      const target = modules.includes('FASTING')
+        ? await this.mealsTargetWhileFasting(profileId)
+        : MEALS_PER_DAY;
       tasks.push({
         key: 'meals',
         current: logged.length,
-        target: MEALS_PER_DAY,
-        done: logged.length >= MEALS_PER_DAY,
+        target,
+        done: logged.length >= target,
       });
     }
 
     return tasks;
+  }
+
+  private async mealsTargetWhileFasting(profileId: string): Promise<number> {
+    const [profile, weight] = await Promise.all([
+      this.prisma.profile.findUniqueOrThrow({
+        where: { id: profileId },
+        select: {
+          timezone: true,
+          bodyGoal: true,
+          heightCm: true,
+          fastingPlan: true,
+          fastingCustomHours: true,
+          fastingWeekPlan: true,
+        },
+      }),
+      this.prisma.weightLog.findFirst({
+        where: { profileId },
+        orderBy: { loggedAt: 'desc' },
+        select: { weightKg: true },
+      }),
+    ]);
+    const blocked = fastingBlock({
+      bodyGoal: profile.bodyGoal,
+      heightCm: profile.heightCm,
+      weightKg: weight ? Number(weight.weightKg) : null,
+    });
+    return blocked
+      ? MEALS_PER_DAY
+      : mealsTargetFor(
+          planFor(profile, new Date(), safeTimezone(profile.timezone)),
+          profile.fastingCustomHours,
+        );
   }
 
   /**
@@ -237,6 +302,7 @@ export class DailyGoalService {
     for (let i = count - 1; i >= 0; i--) {
       const dayKey = addDaysToKey(todayKey, -i);
       const range = {
+        key: dayKey,
         start: startOfLocalDay(dayKey, timezone),
         end: startOfLocalDay(addDaysToKey(dayKey, 1), timezone),
       };
@@ -251,7 +317,7 @@ export class DailyGoalService {
           where: {
             profileId,
             dayKey,
-            action: { not: DAILY_GOAL_BONUS_ACTION },
+            action: { notIn: NON_HABIT_ACTIONS },
           },
         }),
         this.prisma.restDay.count({ where: { profileId, dayKey } }),
@@ -267,7 +333,7 @@ export class DailyGoalService {
     }
 
     const last = await this.prisma.xpEvent.findFirst({
-      where: { profileId, action: { not: DAILY_GOAL_BONUS_ACTION } },
+      where: { profileId, action: { notIn: NON_HABIT_ACTIONS } },
       orderBy: { dayKey: 'desc' },
       select: { dayKey: true },
     });

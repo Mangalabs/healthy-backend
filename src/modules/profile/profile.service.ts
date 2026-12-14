@@ -56,6 +56,16 @@ export class ProfileService {
           trackedModules: dto.trackedModules,
         }),
         ...(dto.bodyMirror !== undefined && { bodyMirror: dto.bodyMirror }),
+        ...(dto.fastingPlan !== undefined && { fastingPlan: dto.fastingPlan }),
+        ...(dto.fastingStartTime !== undefined && {
+          fastingStartTime: dto.fastingStartTime,
+        }),
+        ...(dto.fastingCustomHours !== undefined && {
+          fastingCustomHours: dto.fastingCustomHours,
+        }),
+        ...(dto.fastingWeekPlan !== undefined && {
+          fastingWeekPlan: dto.fastingWeekPlan,
+        }),
         ...(dto.setupCompleted === true &&
           !profile.setupCompletedAt && { setupCompletedAt: new Date() }),
       },

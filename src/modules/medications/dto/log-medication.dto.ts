@@ -1,5 +1,12 @@
-import { IsEnum, IsISO8601, IsNotEmpty } from 'class-validator';
+import {
+  IsEnum,
+  IsISO8601,
+  IsNotEmpty,
+  IsOptional,
+  Matches,
+} from 'class-validator';
 import { MedicationStatus } from '@prisma/client';
+import { DOSE_SLOT } from '../medication-schedule';
 
 export class LogMedicationDto {
   @IsEnum(MedicationStatus, {
@@ -14,4 +21,9 @@ export class LogMedicationDto {
   )
   @IsNotEmpty()
   loggedAt: string;
+
+  /** Qual dose é esta. Com ela, repetir o envio não duplica o registro. */
+  @IsOptional()
+  @Matches(DOSE_SLOT, { message: 'A dose deve ser AAAA-MM-DDTHH:MM.' })
+  scheduledFor?: string;
 }

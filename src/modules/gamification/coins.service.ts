@@ -11,6 +11,7 @@ export const COIN_REWARDS = {
   taskMedication: 3,
   taskExercise: 5,
   taskMeals: 3,
+  fast: 5,
   dailyGoal: 10,
   weightCheckpoint: 20,
   weightTarget: 100,
