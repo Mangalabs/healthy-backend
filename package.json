@@ -33,6 +33,7 @@
     "argon2": "^0.44.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "fast-xml-parser": "^5.12.1",
     "helmet": "^8.3.0",
     "jose": "^6.2.15",
     "nodemailer": "^9.0.3",

@@ -16,6 +16,7 @@ import { GamificationModule } from './modules/gamification/gamification.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { MailModule } from './modules/mail/mail.module';
+import { WeatherModule } from './modules/weather/weather.module';
 import { CommonModule } from './common/common.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { CommonModule } from './common/common.module';
     DashboardModule,
     ProfileModule,
     MailModule,
+    WeatherModule,
   ],
   controllers: [],
   providers: [],
