@@ -103,7 +103,9 @@ describe('Metas, XP e moedas (e2e)', () => {
       await patch(s, '/profile', { heightCm: 50 }).expect(400);
       await patch(s, '/profile', { trackedModules: ['XYZ'] }).expect(400);
       await patch(s, '/profile', { bodyGoal: 'EMAGRECER' }).expect(400);
-      await patch(s, '/profile', { healthFloorBmi: 12 }).expect(400);
+      await patch(s, '/profile', { healthFloorBmi: 9 }).expect(400);
+      // IMC baixo é escolha da pessoa (o app avisa); só abaixo de 10 é recusado.
+      await patch(s, '/profile', { healthFloorBmi: 12 }).expect(200);
     });
 
     it('apaga a altura com null', async () => {

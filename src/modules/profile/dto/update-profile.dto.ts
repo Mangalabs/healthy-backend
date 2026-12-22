@@ -129,7 +129,7 @@ export class UpdateProfileDto {
 
   /** IMC mínimo saudável usado como piso das metas de peso. */
   @IsNumber({ maxDecimalPlaces: 1 }, { message: 'IMC de piso inválido.' })
-  @Min(16, { message: 'O IMC de piso mínimo é 16.' })
+  @Min(10, { message: 'O IMC de piso mínimo é 10.' })
   @Max(22, { message: 'O IMC de piso máximo é 22.' })
   @IsOptional()
   healthFloorBmi?: number;
